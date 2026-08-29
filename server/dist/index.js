@@ -1,5 +1,7 @@
 import express from 'express';
 import http from 'http';
+import path from 'path';
+import fs from 'fs';
 import { Server as SocketIOServer } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -524,7 +526,7 @@ app.post('/api/announcements', async (req, res) => {
     }
 });
 // -------------------------------------------------------------
-// GEMINI AI INTEGRATION ENDPOINTS (Server-Side Backup)
+// GEMINI AI INTEGRATION ENDPOINTS
 // -------------------------------------------------------------
 app.post('/api/ai/matchmake', async (req, res) => {
     const { attendees, apiKey } = req.body;
@@ -644,6 +646,32 @@ Return ONLY a JSON object:
         res.status(500).json({ error: error.message || 'Failed to synthesize judge feedback' });
     }
 });
+// Health monitoring API endpoint (MUST BE BEFORE STATIC SERVING)
+app.get('/api/health', (req, res) => {
+    res.json({ status: 'ok', service: 'OmniEvent Server', timestamp: new Date() });
+});
+// -------------------------------------------------------------
+// FRONTEND STATIC SERVING & WILDCARD FALLBACK
+// -------------------------------------------------------------
+// Resolve candidate dist folder locations
+const candidatePaths = [
+    path.resolve(process.cwd(), 'client/dist'),
+    path.resolve(process.cwd(), 'dist'),
+    path.join(__dirname, '../../client/dist'),
+    path.join(__dirname, '../../dist'),
+];
+let distPath = candidatePaths.find((p) => fs.existsSync(p));
+if (distPath) {
+    console.log(`[Static Assets] Serving compiled frontend from: ${distPath}`);
+    app.use(express.static(distPath));
+    // Single Page App wildcard route (MUST BE LAST)
+    app.get('*', (req, res) => {
+        res.sendFile(path.join(distPath, 'index.html'));
+    });
+}
+else {
+    console.warn(`[Warning] Dist folder not found. Tested paths:`, candidatePaths);
+}
 // Socket.io Connection Event
 io.on('connection', (socket) => {
     console.log(`[Socket.io] Client connected: ${socket.id}`);

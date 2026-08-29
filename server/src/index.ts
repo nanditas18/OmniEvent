@@ -1,6 +1,7 @@
 import express, { Request, Response } from 'express';
 import http from 'http';
 import path from 'path';
+import fs from 'fs';
 import { Server as SocketIOServer } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -708,22 +709,36 @@ Return ONLY a JSON object:
   }
 });
 
-// -------------------------------------------------------------
-// FRONTEND STATIC SERVING & WILDCARD FALLBACK
-// -------------------------------------------------------------
-
-// Serve compiled static assets from dist directory
-app.use(express.static(path.join(__dirname, '../../dist')));
-
-// Server health monitoring endpoint
+// Health monitoring API endpoint (MUST BE BEFORE STATIC SERVING)
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'OmniEvent Server', timestamp: new Date() });
 });
 
-// Wildcard route serving index.html for client-side routing
-app.get('*', (req: Request, res: Response) => {
-  res.sendFile(path.join(__dirname, '../../dist/index.html'));
-});
+// -------------------------------------------------------------
+// FRONTEND STATIC SERVING & WILDCARD FALLBACK
+// -------------------------------------------------------------
+
+// Resolve candidate dist folder locations
+const candidatePaths = [
+  path.resolve(process.cwd(), 'client/dist'),
+  path.resolve(process.cwd(), 'dist'),
+  path.join(__dirname, '../../client/dist'),
+  path.join(__dirname, '../../dist'),
+];
+
+let distPath = candidatePaths.find((p) => fs.existsSync(p));
+
+if (distPath) {
+  console.log(`[Static Assets] Serving compiled frontend from: ${distPath}`);
+  app.use(express.static(distPath));
+
+  // Single Page App wildcard route (MUST BE LAST)
+  app.get('*', (req: Request, res: Response) => {
+    res.sendFile(path.join(distPath!, 'index.html'));
+  });
+} else {
+  console.warn(`[Warning] Dist folder not found. Tested paths:`, candidatePaths);
+}
 
 // Socket.io Connection Event
 io.on('connection', (socket) => {
