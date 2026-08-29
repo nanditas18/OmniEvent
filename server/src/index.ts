@@ -1,14 +1,7 @@
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-// Re-create __dirname for ES module scope
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
 import express, { Request, Response } from 'express';
 import http from 'http';
-import path from 'path';
-import fs from 'fs';
+import path, { dirname } from 'path';
+import { fileURLToPath } from 'url';
 import { Server as SocketIOServer } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -16,6 +9,10 @@ import { PrismaClient } from '@prisma/client';
 import { GoogleGenAI } from '@google/genai';
 
 dotenv.config();
+
+// Re-create __dirname for ES Module scope
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 const app = express();
 const server = http.createServer(app);
@@ -40,7 +37,6 @@ async function updateLeaderboardRanks(eventId: string) {
     include: { judgeScores: true, members: true },
   });
 
-  // Calculate updated total scores for each team
   const teamsWithScores = teams.map((team) => {
     let avgTotal = 0;
     if (team.judgeScores.length > 0) {
@@ -52,10 +48,8 @@ async function updateLeaderboardRanks(eventId: string) {
     return { ...team, calculatedScore: avgTotal };
   });
 
-  // Sort descending by calculated score
   teamsWithScores.sort((a, b) => b.calculatedScore - a.calculatedScore);
 
-  // Batch update ranks
   for (let i = 0; i < teamsWithScores.length; i++) {
     const rank = i + 1;
     await prisma.team.update({
@@ -196,7 +190,6 @@ app.post('/api/attendees', async (req: Request, res: Response) => {
 
     io.emit('attendee:registered', newAttendee);
 
-    // Update KPI metrics
     const totalAttendees = await prisma.user.count({ where: { eventId } });
     const checkedInCount = await prisma.user.count({ where: { eventId, checkedIn: true } });
     io.emit('kpi:updated', { eventId, totalAttendees, checkedInCount });
@@ -207,7 +200,6 @@ app.post('/api/attendees', async (req: Request, res: Response) => {
   }
 });
 
-// Register Team Together Endpoint (Multi-Member Registration)
 app.post('/api/attendees/register-team', async (req: Request, res: Response) => {
   const { teamName, members, eventId } = req.body;
   if (!teamName || !Array.isArray(members) || members.length === 0 || !eventId) {
@@ -215,7 +207,6 @@ app.post('/api/attendees/register-team', async (req: Request, res: Response) => 
   }
 
   try {
-    // 1. Create the Team
     const team = await prisma.team.create({
       data: {
         name: teamName,
@@ -225,7 +216,6 @@ app.post('/api/attendees/register-team', async (req: Request, res: Response) => 
       },
     });
 
-    // 2. Register all Team Members linked to team.id
     const registeredMembers = [];
     for (const mem of members) {
       const skillsJson = Array.isArray(mem.skills) ? JSON.stringify(mem.skills) : String(mem.skills || '[]');
@@ -243,7 +233,6 @@ app.post('/api/attendees/register-team', async (req: Request, res: Response) => 
       io.emit('attendee:registered', user);
     }
 
-    // 3. Fetch full team with members
     const fullTeam = await prisma.team.findUnique({
       where: { id: team.id },
       include: { members: true, judgeScores: true },
@@ -251,7 +240,6 @@ app.post('/api/attendees/register-team', async (req: Request, res: Response) => 
 
     io.emit('team:created', fullTeam);
 
-    // Update KPI metrics
     const totalAttendees = await prisma.user.count({ where: { eventId } });
     const checkedInCount = await prisma.user.count({ where: { eventId, checkedIn: true } });
     const totalTeams = await prisma.team.count({ where: { eventId } });
@@ -263,7 +251,6 @@ app.post('/api/attendees/register-team', async (req: Request, res: Response) => 
   }
 });
 
-// Delete Participant Endpoint
 app.delete('/api/attendees/:id', async (req: Request, res: Response) => {
   const { id } = req.params;
   try {
@@ -277,7 +264,6 @@ app.delete('/api/attendees/:id', async (req: Request, res: Response) => {
 
     io.emit('attendee:deleted', { id, eventId });
 
-    // Broadcast updated summary metrics
     const totalAttendees = await prisma.user.count({ where: { eventId } });
     const checkedInCount = await prisma.user.count({ where: { eventId, checkedIn: true } });
     io.emit('kpi:updated', { eventId, totalAttendees, checkedInCount });
@@ -288,7 +274,6 @@ app.delete('/api/attendees/:id', async (req: Request, res: Response) => {
   }
 });
 
-// On-demand bulk import 10 sample test attendees
 app.post('/api/attendees/bulk-seed', async (req: Request, res: Response) => {
   const { eventId } = req.body;
   if (!eventId) {
@@ -335,7 +320,6 @@ app.post('/api/attendees/bulk-seed', async (req: Request, res: Response) => {
   }
 });
 
-// Update Participant Details Endpoint (Edit Name, Email, Skills)
 app.patch('/api/attendees/:id', async (req: Request, res: Response) => {
   const { id } = req.params;
   const { name, email, skills } = req.body;
@@ -360,7 +344,6 @@ app.patch('/api/attendees/:id', async (req: Request, res: Response) => {
   }
 });
 
-// Toggle Check-In Endpoint
 app.patch('/api/attendees/:id/checkin', async (req: Request, res: Response) => {
   const { id } = req.params;
   const { checkedIn } = req.body;
@@ -374,10 +357,8 @@ app.patch('/api/attendees/:id/checkin', async (req: Request, res: Response) => {
       include: { team: true },
     });
 
-    // Broadcast WebSocket update
     io.emit('attendee:updated', updatedUser);
 
-    // Broadcast updated summary metrics
     const summaryData = await prisma.user.aggregate({
       where: { eventId: updatedUser.eventId },
       _count: { id: true },
@@ -455,7 +436,6 @@ app.post('/api/teams', async (req: Request, res: Response) => {
   }
 });
 
-// Batch Create Teams endpoint for AI Matchmaker
 app.post('/api/teams/batch', async (req: Request, res: Response) => {
   const { teams, eventId } = req.body;
   try {
@@ -716,88 +696,18 @@ Return ONLY a JSON object:
   }
 });
 
-// Health monitoring API endpoint (MUST BE BEFORE STATIC SERVING)
-app.get('/api/health', (req: Request, res: Response) => {
-  res.json({ status: 'ok', service: 'OmniEvent Server', timestamp: new Date() });
-});
-
 // -------------------------------------------------------------
 // FRONTEND STATIC SERVING & WILDCARD FALLBACK
 // -------------------------------------------------------------
 
-// Resolve candidate dist folder locations
-const candidatePaths = [
-  path.resolve(process.cwd(), 'client/dist'),
-  path.resolve(process.cwd(), 'dist'),
-  path.join(__dirname, '../../client/dist'),
-  path.join(__dirname, '../../dist'),
-];
-
-let distPath = candidatePaths.find((p) => fs.existsSync(p));
-
-if (distPath) {
-  console.log(`[Static Assets] Serving compiled frontend from: ${distPath}`);
-  app.use(express.static(distPath));
-
-  // Single Page App wildcard route (MUST BE LAST)
-  app.get('*', (req: Request, res: Response) => {
-    res.sendFile(path.join(distPath!, 'index.html'));
-  });
-} else {
-  console.warn(`[Warning] Dist folder not found. Tested paths:`, candidatePaths);
-}
-
-// Socket.io Connection Event
-io.on('connection', (socket) => {
-  console.log(`[Socket.io] Client connected: ${socket.id}`);
-  socket.on('disconnect', () => {
-    console.log(`[Socket.io] Client disconnected: ${socket.id}`);
-  });
-});
-
-server.listen(PORT, () => {
-  console.log(`=================================================`);
-  console.log(`🚀 OmniEvent Backend Server running on port ${PORT}`);
-  console.log(`=================================================`);
-});
-
-
-// -------------------------------------------------------------
-// FRONTEND STATIC SERVING & WILDCARD FALLBACK
-// -------------------------------------------------------------
-
-// Path points to client/dist relative to server/src
 const frontendDist = path.join(__dirname, '../../client/dist');
 
-// Serve compiled static assets from client/dist directory
 app.use(express.static(frontendDist));
 
-// Server health monitoring endpoint
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'OmniEvent Server', timestamp: new Date() });
 });
 
-// Wildcard route serving index.html for client-side routing
-app.get('*', (req: Request, res: Response) => {
-  res.sendFile(path.join(frontendDist, 'index.html'));
-});
-
-// -------------------------------------------------------------
-// FRONTEND STATIC SERVING & WILDCARD FALLBACK
-// -------------------------------------------------------------
-
-// Path points to client/dist relative to server/src
-const frontendDist = path.join(__dirname, '../../client/dist');
-
-// Serve compiled static assets from client/dist directory
-app.use(express.static(frontendDist));
-
-// Server health monitoring endpoint
-app.get('/api/health', (req: Request, res: Response) => {
-  res.json({ status: 'ok', service: 'OmniEvent Server', timestamp: new Date() });
-});
-
-// Wildcard route serving index.html for client-side routing (MUST BE AFTER API ROUTES)
 app.get('*', (req: Request, res: Response) => {
   res.sendFile(path.join(frontendDist, 'index.html'));
 });
