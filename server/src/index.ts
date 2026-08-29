@@ -753,3 +753,24 @@ server.listen(PORT, () => {
   console.log(`🚀 OmniEvent Backend Server running on port ${PORT}`);
   console.log(`=================================================`);
 });
+
+
+// -------------------------------------------------------------
+// FRONTEND STATIC SERVING & WILDCARD FALLBACK
+// -------------------------------------------------------------
+
+// Path points to client/dist relative to server/src
+const frontendDist = path.join(__dirname, '../../client/dist');
+
+// Serve compiled static assets from client/dist directory
+app.use(express.static(frontendDist));
+
+// Server health monitoring endpoint
+app.get('/api/health', (req: Request, res: Response) => {
+  res.json({ status: 'ok', service: 'OmniEvent Server', timestamp: new Date() });
+});
+
+// Wildcard route serving index.html for client-side routing
+app.get('*', (req: Request, res: Response) => {
+  res.sendFile(path.join(frontendDist, 'index.html'));
+});
