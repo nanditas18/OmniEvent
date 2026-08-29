@@ -8,5 +8,9 @@
     "build:backend": "npm --prefix server run build",
     "start": "npm --prefix server start",
     "dev": "npm --prefix server run dev"
+  },
+  "dependencies": {
+    "express-rate-limit": "^8.7.0",
+    "helmet": "^8.3.0"
   }
 }
