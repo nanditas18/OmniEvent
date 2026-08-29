@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Request, Response } from 'express';
 import http from 'http';
 import path from 'path';
 import { Server as SocketIOServer } from 'socket.io';
@@ -72,7 +72,7 @@ async function updateLeaderboardRanks(eventId: string) {
 // -------------------------------------------------------------
 // EVENT ENDPOINTS
 // -------------------------------------------------------------
-app.get('/api/events', async (req, res) => {
+app.get('/api/events', async (req: Request, res: Response) => {
   try {
     const events = await prisma.event.findMany({
       orderBy: { createdAt: 'desc' },
@@ -83,7 +83,7 @@ app.get('/api/events', async (req, res) => {
   }
 });
 
-app.post('/api/events', async (req, res) => {
+app.post('/api/events', async (req: Request, res: Response) => {
   const { name, date, location, status } = req.body;
   try {
     const event = await prisma.event.create({
@@ -102,7 +102,7 @@ app.post('/api/events', async (req, res) => {
   }
 });
 
-app.delete('/api/events/:id', async (req, res) => {
+app.delete('/api/events/:id', async (req: Request, res: Response) => {
   const { id } = req.params;
   try {
     await prisma.event.delete({ where: { id } });
@@ -113,7 +113,7 @@ app.delete('/api/events/:id', async (req, res) => {
   }
 });
 
-app.get('/api/events/:id/summary', async (req, res) => {
+app.get('/api/events/:id/summary', async (req: Request, res: Response) => {
   const { id } = req.params;
   try {
     const totalAttendees = await prisma.user.count({ where: { eventId: id } });
@@ -144,7 +144,7 @@ app.get('/api/events/:id/summary', async (req, res) => {
 // -------------------------------------------------------------
 // ATTENDEE ENDPOINTS
 // -------------------------------------------------------------
-app.get('/api/attendees', async (req, res) => {
+app.get('/api/attendees', async (req: Request, res: Response) => {
   const { eventId, search, status } = req.query;
   try {
     const where: any = {};
@@ -171,7 +171,7 @@ app.get('/api/attendees', async (req, res) => {
   }
 });
 
-app.post('/api/attendees', async (req, res) => {
+app.post('/api/attendees', async (req: Request, res: Response) => {
   const { name, email, skills, eventId, role } = req.body;
   try {
     const skillsJson = Array.isArray(skills) ? JSON.stringify(skills) : String(skills || '[]');
@@ -200,7 +200,7 @@ app.post('/api/attendees', async (req, res) => {
 });
 
 // Register Team Together Endpoint (Multi-Member Registration)
-app.post('/api/attendees/register-team', async (req, res) => {
+app.post('/api/attendees/register-team', async (req: Request, res: Response) => {
   const { teamName, members, eventId } = req.body;
   if (!teamName || !Array.isArray(members) || members.length === 0 || !eventId) {
     return res.status(400).json({ error: 'teamName, members array, and eventId are required' });
@@ -256,7 +256,7 @@ app.post('/api/attendees/register-team', async (req, res) => {
 });
 
 // Delete Participant Endpoint
-app.delete('/api/attendees/:id', async (req, res) => {
+app.delete('/api/attendees/:id', async (req: Request, res: Response) => {
   const { id } = req.params;
   try {
     const attendee = await prisma.user.findUnique({ where: { id } });
@@ -281,7 +281,7 @@ app.delete('/api/attendees/:id', async (req, res) => {
 });
 
 // On-demand bulk import 10 sample test attendees
-app.post('/api/attendees/bulk-seed', async (req, res) => {
+app.post('/api/attendees/bulk-seed', async (req: Request, res: Response) => {
   const { eventId } = req.body;
   if (!eventId) {
     return res.status(400).json({ error: 'eventId is required' });
@@ -328,7 +328,7 @@ app.post('/api/attendees/bulk-seed', async (req, res) => {
 });
 
 // Update Participant Details Endpoint (Edit Name, Email, Skills)
-app.patch('/api/attendees/:id', async (req, res) => {
+app.patch('/api/attendees/:id', async (req: Request, res: Response) => {
   const { id } = req.params;
   const { name, email, skills } = req.body;
   try {
@@ -353,7 +353,7 @@ app.patch('/api/attendees/:id', async (req, res) => {
 });
 
 // Toggle Check-In Endpoint
-app.patch('/api/attendees/:id/checkin', async (req, res) => {
+app.patch('/api/attendees/:id/checkin', async (req: Request, res: Response) => {
   const { id } = req.params;
   const { checkedIn } = req.body;
   try {
@@ -393,7 +393,7 @@ app.patch('/api/attendees/:id/checkin', async (req, res) => {
 // -------------------------------------------------------------
 // TEAM ENDPOINTS
 // -------------------------------------------------------------
-app.get('/api/teams', async (req, res) => {
+app.get('/api/teams', async (req: Request, res: Response) => {
   const { eventId } = req.query;
   try {
     const where: any = {};
@@ -414,7 +414,7 @@ app.get('/api/teams', async (req, res) => {
   }
 });
 
-app.post('/api/teams', async (req, res) => {
+app.post('/api/teams', async (req: Request, res: Response) => {
   const { name, description, techStack, eventId, memberIds } = req.body;
   try {
     const team = await prisma.team.create({
@@ -448,7 +448,7 @@ app.post('/api/teams', async (req, res) => {
 });
 
 // Batch Create Teams endpoint for AI Matchmaker
-app.post('/api/teams/batch', async (req, res) => {
+app.post('/api/teams/batch', async (req: Request, res: Response) => {
   const { teams, eventId } = req.body;
   try {
     const createdTeams = [];
@@ -482,7 +482,7 @@ app.post('/api/teams/batch', async (req, res) => {
 // -------------------------------------------------------------
 // JUDGE SCORES ENDPOINTS
 // -------------------------------------------------------------
-app.get('/api/scores', async (req, res) => {
+app.get('/api/scores', async (req: Request, res: Response) => {
   const { teamId } = req.query;
   try {
     const where: any = {};
@@ -500,7 +500,7 @@ app.get('/api/scores', async (req, res) => {
   }
 });
 
-app.post('/api/scores', async (req, res) => {
+app.post('/api/scores', async (req: Request, res: Response) => {
   const { teamId, judgeName, innovationScore, techScore, presentationScore, comments } = req.body;
   try {
     const inn = Number(innovationScore);
@@ -536,7 +536,7 @@ app.post('/api/scores', async (req, res) => {
 // -------------------------------------------------------------
 // ANNOUNCEMENT ENDPOINTS
 // -------------------------------------------------------------
-app.get('/api/announcements', async (req, res) => {
+app.get('/api/announcements', async (req: Request, res: Response) => {
   const { eventId } = req.query;
   try {
     const where: any = {};
@@ -553,7 +553,7 @@ app.get('/api/announcements', async (req, res) => {
   }
 });
 
-app.post('/api/announcements', async (req, res) => {
+app.post('/api/announcements', async (req: Request, res: Response) => {
   const { title, content, priority, eventId } = req.body;
   try {
     const announcement = await prisma.announcement.create({
@@ -573,9 +573,9 @@ app.post('/api/announcements', async (req, res) => {
 });
 
 // -------------------------------------------------------------
-// GEMINI AI INTEGRATION ENDPOINTS (Server-Side Backup)
+// GEMINI AI INTEGRATION ENDPOINTS
 // -------------------------------------------------------------
-app.post('/api/ai/matchmake', async (req, res) => {
+app.post('/api/ai/matchmake', async (req: Request, res: Response) => {
   const { attendees, apiKey } = req.body;
   const keyToUse = apiKey || process.env.GEMINI_API_KEY;
 
@@ -623,7 +623,7 @@ Return ONLY a strict valid JSON object with the following schema, with no markdo
   }
 });
 
-app.post('/api/ai/polish-announcement', async (req, res) => {
+app.post('/api/ai/polish-announcement', async (req: Request, res: Response) => {
   const { rawContent, priority, apiKey } = req.body;
   const keyToUse = apiKey || process.env.GEMINI_API_KEY;
 
@@ -665,7 +665,7 @@ Return ONLY a JSON object:
   }
 });
 
-app.post('/api/ai/synthesize-feedback', async (req, res) => {
+app.post('/api/ai/synthesize-feedback', async (req: Request, res: Response) => {
   const { teamName, judgeScores, apiKey } = req.body;
   const keyToUse = apiKey || process.env.GEMINI_API_KEY;
 
@@ -712,17 +712,17 @@ Return ONLY a JSON object:
 // FRONTEND STATIC SERVING & WILDCARD FALLBACK
 // -------------------------------------------------------------
 
-// Serve built frontend assets from the output directory
-app.use(express.static(path.join(__dirname, '../dist')));
+// Serve compiled static assets from dist directory
+app.use(express.static(path.join(__dirname, '../../dist')));
 
-// Health check endpoint
-app.get('/api/health', (req, res) => {
+// Server health monitoring endpoint
+app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'OmniEvent Server', timestamp: new Date() });
 });
 
-// Fallback to client routing index.html for all frontend requests
-app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, '../dist/index.html'));
+// Wildcard route serving index.html for client-side routing
+app.get('*', (req: Request, res: Response) => {
+  res.sendFile(path.join(__dirname, '../../dist/index.html'));
 });
 
 // Socket.io Connection Event
