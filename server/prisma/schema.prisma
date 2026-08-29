@@ -1,0 +1,71 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Event {
+  id            String         @id @default(uuid())
+  name          String
+  date          String
+  status        String         @default("ACTIVE")
+  location      String
+  createdAt     DateTime       @default(now())
+  attendees     User[]
+  teams         Team[]
+  announcements Announcement[]
+}
+
+model User {
+  id          String    @id @default(uuid())
+  name        String
+  email       String    @unique
+  skills      String    // Store JSON array string e.g. '["React", "Node.js"]'
+  checkedIn   Boolean   @default(false)
+  checkedInAt DateTime?
+  avatar      String?
+  role        String    @default("ATTENDEE")
+  eventId     String
+  teamId      String?
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  team        Team?     @relation(fields: [teamId], references: [id], onDelete: SetNull)
+}
+
+model Team {
+  id              String       @id @default(uuid())
+  name            String
+  description     String
+  techStack       String       // Store JSON array string e.g. '["Python", "FastAPI"]'
+  leaderboardRank Int          @default(0)
+  totalScore      Float        @default(0)
+  eventId         String
+  event           Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  members         User[]
+  judgeScores     JudgeScore[]
+}
+
+model JudgeScore {
+  id                String   @id @default(uuid())
+  teamId            String
+  judgeName         String
+  innovationScore  Float
+  techScore        Float
+  presentationScore Float
+  comments          String
+  totalScore        Float
+  createdAt         DateTime @default(now())
+  team              Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+}
+
+model Announcement {
+  id        String   @id @default(uuid())
+  title     String
+  content   String
+  priority  String   @default("NORMAL")
+  timestamp DateTime @default(now())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+}
