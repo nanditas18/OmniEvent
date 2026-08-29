@@ -1,3 +1,10 @@
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+// Re-create __dirname for ES module scope
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
 import express, { Request, Response } from 'express';
 import http from 'http';
 import path from 'path';
@@ -773,4 +780,38 @@ app.get('/api/health', (req: Request, res: Response) => {
 // Wildcard route serving index.html for client-side routing
 app.get('*', (req: Request, res: Response) => {
   res.sendFile(path.join(frontendDist, 'index.html'));
+});
+
+// -------------------------------------------------------------
+// FRONTEND STATIC SERVING & WILDCARD FALLBACK
+// -------------------------------------------------------------
+
+// Path points to client/dist relative to server/src
+const frontendDist = path.join(__dirname, '../../client/dist');
+
+// Serve compiled static assets from client/dist directory
+app.use(express.static(frontendDist));
+
+// Server health monitoring endpoint
+app.get('/api/health', (req: Request, res: Response) => {
+  res.json({ status: 'ok', service: 'OmniEvent Server', timestamp: new Date() });
+});
+
+// Wildcard route serving index.html for client-side routing (MUST BE AFTER API ROUTES)
+app.get('*', (req: Request, res: Response) => {
+  res.sendFile(path.join(frontendDist, 'index.html'));
+});
+
+// Socket.io Connection Event
+io.on('connection', (socket) => {
+  console.log(`[Socket.io] Client connected: ${socket.id}`);
+  socket.on('disconnect', () => {
+    console.log(`[Socket.io] Client disconnected: ${socket.id}`);
+  });
+});
+
+server.listen(PORT, () => {
+  console.log(`=================================================`);
+  console.log(`🚀 OmniEvent Backend Server running on port ${PORT}`);
+  console.log(`=================================================`);
 });
