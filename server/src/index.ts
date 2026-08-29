@@ -1,5 +1,6 @@
 import express from 'express';
 import http from 'http';
+import path from 'path';
 import { Server as SocketIOServer } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -376,7 +377,7 @@ app.patch('/api/attendees/:id/checkin', async (req, res) => {
     const checkedInCount = await prisma.user.count({
       where: { eventId: updatedUser.eventId, checkedIn: true },
     });
-    
+
     io.emit('kpi:updated', {
       eventId: updatedUser.eventId,
       totalAttendees: summaryData._count.id,
@@ -705,6 +706,23 @@ Return ONLY a JSON object:
     console.error('Gemini Synthesize Feedback Error:', error);
     res.status(500).json({ error: error.message || 'Failed to synthesize judge feedback' });
   }
+});
+
+// -------------------------------------------------------------
+// FRONTEND STATIC SERVING & WILDCARD FALLBACK
+// -------------------------------------------------------------
+
+// Serve built frontend assets from the output directory
+app.use(express.static(path.join(__dirname, '../dist')));
+
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', service: 'OmniEvent Server', timestamp: new Date() });
+});
+
+// Fallback to client routing index.html for all frontend requests
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, '../dist/index.html'));
 });
 
 // Socket.io Connection Event
